@@ -6,6 +6,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import A4
 from io import BytesIO
 from urllib.parse import urljoin, urlparse
+from fastembed import TextEmbedding
 
 st.set_page_config(
     page_title="AI SEO Intelligence Engine",
@@ -324,6 +325,7 @@ if st.button("Run Multi-Page SEO Crawler", type="primary"):
                 len(all_internal_links)
             )
             st.session_state["dashboard_total_pages"] = len(page_results)
+            st.session_state["dashboard_seo_score"] = st.session_state.get("dashboard_seo_score", 0)
             if page_results:
 
                 st.subheader("Crawled Page Details")
@@ -494,41 +496,69 @@ if st.button("Analyze Keywords", type="primary"):
         for number, keyword in enumerate(unique_keywords, start=1):
             st.write(f"{number}. {keyword}")
 
-        st.subheader("Basic Keyword Clustering")
+        
+        st.subheader("🤖 AI Semantic Keyword Clustering")
 
-        clusters = {
-            "SEO": [],
-            "Marketing": [],
-            "Website": [],
-            "Other": []
-        }
+        @st.cache_resource
+        def load_embedding_model():
+            return TextEmbedding(
+                model_name="sentence-transformers/all-MiniLM-L6-v2"
+            )
 
-        for keyword in unique_keywords:
+        try:
+            with st.spinner("Creating AI semantic embeddings..."):
 
-            if any(word in keyword for word in ["seo", "search", "ranking"]):
-                clusters["SEO"].append(keyword)
+                model = load_embedding_model()
+                vectors = list(model.embed(unique_keywords))
+                vectors = [list(v) for v in vectors]
 
-            elif any(word in keyword for word in ["marketing", "advertising", "promotion"]):
-                clusters["Marketing"].append(keyword)
+            def cosine_similarity(a, b):
+                dot = sum(x * y for x, y in zip(a, b))
+                norm_a = sum(x * x for x in a) ** 0.5
+                norm_b = sum(y * y for y in b) ** 0.5
 
-            elif any(word in keyword for word in ["website", "web", "page", "site"]):
-                clusters["Website"].append(keyword)
+                if norm_a == 0 or norm_b == 0:
+                    return 0.0
 
-            else:
-                clusters["Other"].append(keyword)
+                return dot / (norm_a * norm_b)
 
-        for cluster_name, cluster_keywords in clusters.items():
+            semantic_clusters = []
 
-            if cluster_keywords:
-                st.markdown(f"### {cluster_name} Cluster")
+            for keyword, vector in zip(unique_keywords, vectors):
 
-                for keyword in cluster_keywords:
+                placed = False
+
+                for group in semantic_clusters:
+
+                    centroid = [
+                        sum(values) / len(values)
+                        for values in zip(*group["vectors"])
+                    ]
+
+                    similarity = cosine_similarity(vector, centroid)
+
+                    if similarity >= 0.65:
+                        group["keywords"].append(keyword)
+                        group["vectors"].append(vector)
+                        placed = True
+                        break
+
+                if not placed:
+                    semantic_clusters.append({
+                        "keywords": [keyword],
+                        "vectors": [vector]
+                    })
+
+            for i, group in enumerate(semantic_clusters, start=1):
+                st.markdown(f"### Semantic Cluster {i}")
+
+                for keyword in group["keywords"]:
                     st.write("- " + keyword)
 
-        st.info(
-            "Note: This is a basic rule-based keyword clustering module. "
-            "Semantic AI clustering will be added in the next upgrade."
-        )
+            st.success("AI Semantic Keyword Clustering Completed!")
+
+        except Exception as e:
+            st.warning(f"Semantic clustering error: {e}")
 
 # SEARCH INTENT DETECTION
 
@@ -980,6 +1010,7 @@ if st.button("Prioritize SEO Issues", type="primary"):
             if maximum_points > 0 else 100
         )
         st.session_state["dashboard_seo_score"] = audit_score
+        st.session_state["dashboard_total_issues"] = total_issues
 
         st.success("SEO Issue Prioritization Completed!")
 
@@ -1019,8 +1050,6 @@ if st.button("Prioritize SEO Issues", type="primary"):
 st.title("📊 Main SEO Dashboard")
 st.write("AI-Powered SEO Intelligence and Content Optimization Engine")
 
-st.subheader("Enter SEO Performance Details")
-
 st.subheader("SEO Performance Overview")
 
 total_pages = st.session_state.get("dashboard_total_pages", 0)
@@ -1028,8 +1057,6 @@ seo_score = st.session_state.get("dashboard_seo_score", 0)
 total_issues = st.session_state.get("dashboard_total_issues", 0)
 keyword_opportunities = st.session_state.get("dashboard_keyword_opportunities", 0)
 content_score = st.session_state.get("dashboard_content_score", 0)
-
-st.subheader("SEO Performance Overview")
 
 col1, col2, col3 = st.columns(3)
 
@@ -1052,16 +1079,13 @@ with col5:
 
 st.subheader("SEO Audit Performance")
 
-st.progress(seo_score / 100)
-
+st.progress(min(max(float(seo_score) / 100, 0.0), 1.0))
 st.write(f"SEO Score: {seo_score}%")
 
-st.progress(content_score / 100)
-
+st.progress(min(max(float(content_score) / 100, 0.0), 1.0))
 st.write(f"Content Quality: {content_score}%")
 
 st.success("Main SEO Dashboard Loaded Successfully!")
-
 
 
 # SAMPLE SEO AUDIT REPORT
