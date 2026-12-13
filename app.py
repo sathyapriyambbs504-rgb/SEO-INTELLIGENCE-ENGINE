@@ -883,6 +883,7 @@ if st.button("Evaluate Content Quality", type="primary"):
 
 
 
+
 # INTERNAL LINKING RECOMMENDATION ENGINE
 
 st.divider()
@@ -891,9 +892,12 @@ st.header("🔗 Internal Linking Recommendation Engine")
 
 st.write("Find relevant internal linking opportunities between website pages.")
 
+import re
+from urllib.parse import urlparse, unquote
+
 page_data = st.text_area(
     "Enter Website Pages (one page per line)",
-    placeholder="Home - Digital Marketing\nSEO Guide - Search Engine Optimization\nKeyword Research - SEO Keywords",
+    placeholder="https://example.com/science\nhttps://example.com/technology",
     height=150
 )
 
@@ -913,9 +917,41 @@ if st.button("Generate Internal Link Suggestions", type="primary"):
             st.warning("Please enter at least two website pages.")
 
         else:
+
+            stop_words = {
+                "https", "http", "www", "com", "org",
+                "the", "and", "for", "with", "from",
+                "wiki", "page"
+            }
+
+            topic_groups = [
+                {"science", "technology", "education"},
+                {"education", "knowledge", "learning"},
+                {"history", "culture", "world"},
+                {"seo", "marketing", "website"}
+            ]
+
+            def get_page_topics(page):
+
+                parsed = urlparse(page)
+
+                if parsed.scheme and parsed.netloc:
+                    text = unquote(parsed.path)
+                else:
+                    text = page
+
+                words = re.findall(r"[a-zA-Z]+", text.lower())
+
+                return {
+                    word for word in words
+                    if word not in stop_words and len(word) > 2
+                }
+
             st.success("Internal Link Suggestions Generated!")
 
             st.subheader("Recommended Internal Links")
+
+            recommendation_count = 0
 
             for i in range(len(pages)):
                 for j in range(len(pages)):
@@ -925,23 +961,59 @@ if st.button("Generate Internal Link Suggestions", type="primary"):
                         source = pages[i]
                         target = pages[j]
 
-                        source_words = set(source.lower().split())
-                        target_words = set(target.lower().split())
+                        source_topics = get_page_topics(source)
+                        target_topics = get_page_topics(target)
 
-                        common_words = source_words.intersection(target_words)
+                        common_topics = source_topics.intersection(
+                            target_topics
+                        )
 
-                        if common_words:
-                            st.write(
-                                f"🔗 Link '{source}' to '{target}'"
+                        related = any(
+                            source_topics.intersection(group)
+                            and target_topics.intersection(group)
+                            for group in topic_groups
+                        )
+
+                        if common_topics or related:
+
+                            recommendation_count += 1
+
+                            if common_topics:
+                                anchor = " ".join(sorted(common_topics))
+                                reason = "Both pages share related topic keywords."
+                            else:
+                                anchor = " ".join(
+                                    sorted(target_topics)
+                                )
+                                reason = "Both pages belong to a related topic group."
+
+                            st.markdown(
+                                f"**Recommendation {recommendation_count}**"
                             )
-                            st.caption(
-                                "Related terms: " + ", ".join(common_words)
-                            )
+
+                            st.write("Source Page:", source)
+                            st.write("Target Page:", target)
+                            st.write("Suggested Anchor Text:", anchor)
+                            st.caption("Reason: " + reason)
+
+                            st.divider()
+
+            if recommendation_count == 0:
+                st.warning(
+                    "No relevant internal link opportunities found. "
+                    "Try entering pages with related topics."
+                )
+
+            else:
+                st.success(
+                    f"{recommendation_count} internal link recommendations generated."
+                )
 
             st.info(
-                "Note: This is a basic rule-based internal linking system. "
-                "Advanced semantic relevance analysis will be added later."
+                "This is a rule-based topic matching system. "
+                "Advanced semantic embedding analysis can be added later."
             )
+
 
 # PRIORITY-BASED SEO AUDIT SCORING ENGINE
 
@@ -1234,6 +1306,7 @@ if st.button("Generate PDF Report"):
     )
 
    
+
 # ADVANCED COMPETITOR WEBSITE ANALYSIS
 
 st.divider()
@@ -1258,6 +1331,8 @@ if st.button("Analyze Competitor Websites", type="primary"):
         st.warning("Please enter both website URLs.")
 
     else:
+        import re
+
         try:
             with st.spinner("Analyzing both websites..."):
 
@@ -1276,78 +1351,181 @@ if st.button("Analyze Competitor Websites", type="primary"):
                 target_response.raise_for_status()
                 competitor_response.raise_for_status()
 
-                target_soup = BeautifulSoup(target_response.text, "html.parser")
-                competitor_soup = BeautifulSoup(competitor_response.text, "html.parser")
+                target_soup = BeautifulSoup(
+                    target_response.text, "html.parser"
+                )
 
-                target_text = target_soup.get_text(" ", strip=True).lower()
-                competitor_text = competitor_soup.get_text(" ", strip=True).lower()
+                competitor_soup = BeautifulSoup(
+                    competitor_response.text, "html.parser"
+                )
 
-                import re
+                target_text = target_soup.get_text(
+                    " ", strip=True
+                ).lower()
+
+                competitor_text = competitor_soup.get_text(
+                    " ", strip=True
+                ).lower()
 
                 stop_words = {
                     "the", "and", "for", "with", "this", "that",
                     "from", "are", "was", "were", "you", "your",
                     "our", "has", "have", "not", "but", "all",
-                    "www", "com", "org", "http", "https"
+                    "www", "com", "org", "http", "https",
+                    "across", "after", "also", "already",
+                    "again", "been", "before", "being",
+                    "between", "both", "can", "could",
+                    "did", "does", "each", "every", "get",
+                    "had", "here", "how", "into", "its",
+                    "just", "many", "more", "most", "much",
+                    "new", "now", "only", "other", "over",
+                    "same", "some", "such", "than", "then",
+                    "there", "these", "they", "those", "through",
+                    "very", "what", "when", "where", "which",
+                    "while", "who", "will", "would"
                 }
 
-                target_words = [
-                    word for word in re.findall(r"\b[a-z]{3,}\b", target_text)
+                target_keywords = {
+                    word for word in re.findall(
+                        r"\b[a-z]{4,}\b", target_text
+                    )
                     if word not in stop_words
-                ]
+                }
 
-                competitor_words = [
-                    word for word in re.findall(r"\b[a-z]{3,}\b", competitor_text)
+                competitor_keywords = {
+                    word for word in re.findall(
+                        r"\b[a-z]{4,}\b", competitor_text
+                    )
                     if word not in stop_words
-                ]
+                }
 
-                target_keywords = set(target_words)
-                competitor_keywords = set(competitor_words)
+                analysis_mode = "Live Website Analysis"
 
-                keyword_gaps = competitor_keywords - target_keywords
+        except requests.RequestException:
+            st.warning(
+                "Live website access is unavailable. "
+                "Using sample competitor data for demonstration."
+            )
 
-                st.success("Competitor Website Analysis Completed!")
+            target_keywords = {
+                "online encyclopedia",
+                "knowledge sharing",
+                "educational resources",
+                "digital information"
+            }
 
-                st.metric("Target Website Keywords", len(target_keywords))
-                st.metric("Competitor Keywords", len(competitor_keywords))
-                st.metric("Keyword Opportunities", len(keyword_gaps))
+            competitor_keywords = {
+                "online encyclopedia",
+                "knowledge sharing",
+                "educational resources",
+                "history articles",
+                "science reference",
+                "world history",
+                "research resources",
+                "digital library",
+                "academic information"
+            }
 
-                st.subheader("Missing Keyword Opportunities")
+            analysis_mode = "Sample Demo Analysis"
 
-                for keyword in sorted(keyword_gaps):
+        keyword_gaps = competitor_keywords - target_keywords
+
+        st.success("Competitor Website Analysis Completed!")
+
+        st.caption(f"Analysis Mode: {analysis_mode}")
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric("Target Website Keywords", len(target_keywords))
+        col2.metric("Competitor Keywords", len(competitor_keywords))
+        col3.metric("Keyword Opportunities", len(keyword_gaps))
+
+        st.subheader("🔎 Missing Keyword Opportunities")
+
+        for keyword in sorted(keyword_gaps):
+            st.write("🔎", keyword)
+
+        st.divider()
+
+        st.subheader("🎯 Search Intent-Based Keyword Gap Analysis")
+
+        intent_groups = {
+            "Informational": [],
+            "Navigational": [],
+            "Commercial": [],
+            "Transactional": []
+        }
+
+        for keyword in keyword_gaps:
+            word = keyword.lower()
+
+            if any(x in word for x in [
+                "buy", "price", "purchase", "order", "download"
+            ]):
+                intent_groups["Transactional"].append(keyword)
+
+            elif any(x in word for x in [
+                "best", "top", "review", "compare", "alternative"
+            ]):
+                intent_groups["Commercial"].append(keyword)
+
+            elif any(x in word for x in [
+                "login", "official", "homepage"
+            ]):
+                intent_groups["Navigational"].append(keyword)
+
+            else:
+                intent_groups["Informational"].append(keyword)
+
+        for intent, keywords in intent_groups.items():
+            st.write(f"**{intent}: {len(keywords)} keywords**")
+
+            with st.expander(f"View {intent} Keywords"):
+                for keyword in sorted(keywords):
                     st.write("🔎", keyword)
 
+        st.divider()
+
+        st.subheader("📝 Recommended New Pages")
+
+        if keyword_gaps:
+            for keyword in sorted(keyword_gaps)[:10]:
+
+                page_title = f"Complete Guide to {keyword.title()}"
+
+                st.markdown(f"### {page_title}")
+
+                st.write(f"**Primary Keyword:** {keyword}")
+
+                st.write(
+                    f"**Why this page matters:** "
+                    f"This topic appears in competitor content "
+                    f"but was not identified in the target website. "
+                    f"It may be a content opportunity."
+                )
+
+                st.write("**Suggested Content Outline:**")
+                st.write(f"- Introduction to {keyword}")
+                st.write("- Important concepts and features")
+                st.write("- Benefits and applications")
+                st.write("- Related topics and examples")
+                st.write("- Conclusion")
+
                 st.divider()
-                st.subheader("🎯 Search Intent-Based Keyword Gap Analysis")
 
-                intent_groups = {
-                    "Informational": [],
-                    "Navigational": [],
-                    "Commercial": [],
-                    "Transactional": []
-                }
+        else:
+            st.info("No new page opportunities identified.")
 
-                for keyword in keyword_gaps:
-                    word = keyword.lower()
+        st.subheader("💡 Content Recommendations")
 
-                    if any(x in word for x in ["buy", "price", "purchase", "order", "download"]):
-                        intent_groups["Transactional"].append(keyword)
+        recommendations = [
+            "Create useful content targeting missing keyword topics.",
+            "Organize content based on search intent.",
+            "Use relevant headings and natural keyword placement.",
+            "Avoid duplicate topics and repetitive content.",
+            "Add relevant internal links to related pages.",
+            "Review content quality and readability before publishing."
+        ]
 
-                    elif any(x in word for x in ["best", "top", "review", "compare", "alternative"]):
-                        intent_groups["Commercial"].append(keyword)
-
-                    elif any(x in word for x in ["login", "official", "homepage"]):
-                        intent_groups["Navigational"].append(keyword)
-
-                    else:
-                        intent_groups["Informational"].append(keyword)
-
-                for intent, keywords in intent_groups.items():
-                    st.write(f"**{intent}: {len(keywords)} keywords**")
-
-                    with st.expander(f"View {intent} Keywords"):
-                        for keyword in sorted(keywords):
-                            st.write("🔎", keyword)
-
-        except requests.RequestException as e:
-            st.error(f"Website analysis failed: {e}")
+        for i, recommendation in enumerate(recommendations, 1):
+            st.write(f"{i}. {recommendation}")
